@@ -1,0 +1,138 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Word Garden · 图解英语</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f5ed;color:#183f37;font:15px system-ui,"Microsoft YaHei",sans-serif}button,input,select{font:inherit;color:inherit;border:1px solid #dce4da;border-radius:12px;background:white;padding:10px 14px;min-height:42px;max-width:100%}button,select{cursor:pointer}button:hover,button:focus-visible{border-color:#328068;background:#edfaed}button:disabled{opacity:.55;cursor:default}header,nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{background:white;border-bottom:1px solid #dce4da;padding:16px max(4%,calc(50% - 585px))}strong{font-size:22px;letter-spacing:-.8px}svg{vertical-align:middle}.grow{flex:1;min-width:0}main{max-width:1210px;margin:auto;padding:18px}nav{margin-bottom:16px}#layout{display:grid;grid-template-columns:1.24fr 1fr;gap:20px;align-items:start}section,aside,dialog{background:white;border:1px solid #e0e6dc;border-radius:22px;padding:18px;box-shadow:0 5px 20px #28443206}aside{position:sticky;top:12px}#paper{position:relative}img{width:100%;display:block}.hit{position:absolute;min-height:0;padding:0;border:1px solid transparent;background:transparent;border-radius:4px}.hit:hover,.hit.active{background:#ffd55566;border-color:#cc8a00}.primary,.primary:hover{background:#17674e;color:white;border-color:#17674e}.soft{background:#e6f3e6;border:0}small,#stats{color:#57756c;font-size:13px}#card{margin:16px 0;background:#e6f4e9;border-radius:18px;padding:24px;overflow-wrap:anywhere}h1{font-size:clamp(25px,3vw,40px);line-height:1.2;margin:16px 0 6px;letter-spacing:-.7px}h2{margin:0 0 20px;font-weight:500;font-size:20px}#list,#results{overflow:auto;max-height:37vh;margin-top:10px}.item{width:100%;display:flex;gap:10px;text-align:left;align-items:center;border:0;border-bottom:1px solid #edf1ea;border-radius:6px;overflow-wrap:anywhere}.item.active{background:#fff3c9}.item span{flex:1}.item small{max-width:45%}progress{accent-color:#218565;width:100%;height:9px}dialog{color:inherit;width:min(550px,94vw)}dialog::backdrop{background:#173d3455}#results{max-height:57vh}#quiz{max-width:650px;margin:4vh auto;padding:28px;text-align:center}#quiz button{margin:5px 0}#choices{display:grid;gap:6px;margin:20px auto}#choices button{font-size:18px;overflow-wrap:anywhere}#feedback{margin:16px;padding:14px;border-radius:14px;background:#fff3ca}#feedback:empty,[hidden]{display:none!important}#photo{overflow:auto}#paper.big{width:155%}#jump{width:78px}footer{text-align:center;margin:18px;color:#657a70;font-size:13px}
+@media(max-width:800px){#layout{display:flex;flex-direction:column}aside,section{width:100%;position:static}header,main{padding:10px}#stats{width:100%;order:4}#chapter{max-width:42%}button,select,input{padding:8px}#card{padding:16px}section{padding:9px}#list{max-height:45vh}nav{gap:6px}#quiz{margin:0;padding:18px}}
+</style>
+<header><strong class="grow"><svg width="38" height="38" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#17674e"/><path d="M20 31Q14 26 6 26V13Q15 13 20 20Q25 13 34 13V26Q26 26 20 31" fill="#fff"/><path d="M19 17Q15 6 29 6Q29 16 19 17" fill="#fdda70"/></svg> Word Garden</strong><span id="stats"></span><button onclick="library()">⌕ 查词 / 目录</button><button id="review" class="soft" onclick="practice(errors())"></button></header>
+<main><div id="study"><nav><select id="chapter" aria-label="主题"></select><button onclick="go(p-1)" aria-label="上一页">‹</button><input id="jump" type="number" aria-label="PDF 页码"> / 362<button onclick="go(p+1)" aria-label="下一页">›</button><div class="grow"></div><button onclick="nextLesson()">下一课 →</button></nav>
+<div id="layout"><section><div class="row"><b id="label" class="grow"></b><button onclick="$('paper').classList.toggle('big')">放大 / 还原</button></div><div id="photo"><div id="paper"><img id="page" alt="词典原页"></div></div></section>
+<aside><div class="row"><b class="grow" id="count"></b><select id="mode" aria-label="练习方式"><option>听音选中文</option><option>看中文拼写</option></select><button id="train" class="primary" onclick="practice(book[p])">练习本页</button></div>
+<div id="card"></div><progress id="progress"></progress><div id="list"></div></aside></div>
+<footer>点原图中的英文即可听读 · 进度保存在本浏览器 · 页码按 PDF 计算</footer></div>
+<section id="quiz" hidden></section></main>
+<dialog id="dialog"><div class="row"><input class="grow" id="search" placeholder="输入中文或英文，留空查看课程"><button onclick="$('dialog').close()">关闭</button></div><div id="results"></div></dialog>
+<script>
+const book=/*BOOK*/, $=id=>document.getElementById(id)
+const chapters=[[0,'封面与目录'],[11,'人'],[29,'外表'],[43,'健康'],[57,'家居'],[93,'服务'],[103,'购物'],[117,'食物'],[147,'餐饮'],[161,'学习'],[171,'工作'],[193,'交通运输'],[219,'体育运动'],[253,'休闲'],[279,'环境'],[303,'日常便览'],[325,'索引与鸣谢']]
+let state={p:13,k:0,score:{}},p,k,queue,n,correct,locked
+try{state=JSON.parse(localStorage.wordGarden1)||state}catch{}
+function save(){try{localStorage.wordGarden1=JSON.stringify(state)}catch{$('stats').textContent='无法保存进度，请允许本地存储'}}
+const all=book.flat(), score=w=>state.score[w.id]||0, errors=()=>all.filter(w=>score(w)<0)
+function start(){
+ book.forEach((a,i)=>a.forEach((w,j)=>Object.assign(w,{id:i+'-'+j,p:i,k:j})))
+ chapters.forEach(([i,t])=>$('chapter').add(new Option(t,i)))
+ $('chapter').onchange=e=>go(+e.target.value+(+e.target.value>0&&+e.target.value<325?1:0))
+ $('jump').onchange=e=>go(+e.target.value-1)
+ $('search').oninput=results
+ go(state.p,state.k)
+}
+function stats(){
+ $('stats').textContent='已答对 '+all.filter(w=>score(w)>0).length+' / '+all.length+' 词条'
+ $('review').textContent='错题 '+errors().length
+ $('review').disabled=!errors().length
+}
+function say(w){
+ if(!window.speechSynthesis)return alert('此浏览器不支持朗读，请改用拼写练习。')
+ speechSynthesis.cancel()
+ let u=new SpeechSynthesisUtterance(w[0])
+ u.lang='en-US';u.rate=.85
+ let voice=speechSynthesis.getVoices().find(v=>v.lang.replace('_','-')==='en-US'&&v.localService)
+ if(voice)u.voice=voice
+ u.onerror=e=>{if(!['interrupted','canceled'].includes(e.error))$('stats').textContent='朗读失败，请安装美式英语语音或使用拼写练习'}
+ speechSynthesis.speak(u)
+}
+function title(i){return book[i].filter(w=>w[6]>=15).map(w=>w[1]).join(' · ')||chapters.filter(c=>c[0]<=i).at(-1)[1]}
+function go(i,j=0){
+ window.speechSynthesis?.cancel()
+ p=Math.max(0,Math.min(361,Math.trunc(i)))
+ $('study').hidden=false;$('quiz').hidden=true
+ $('chapter').value=chapters.filter(c=>c[0]<=p).at(-1)[0]
+ $('jump').value=p+1
+ $('label').textContent=title(p)+(p>=11?' · 书页 '+(p-1):'')
+ $('page').src='data:image/jpeg;base64,'+$('p'+p).textContent
+ $('paper').className='';$('paper').replaceChildren($('page'));$('list').replaceChildren()
+ $('train').disabled=!book[p].length
+ book[p].forEach((w,j)=>{
+  let [en,zh,x,y,r,b]=w,btn=document.createElement('button')
+  btn.className='hit';btn.title=en;btn.setAttribute('aria-label',en)
+  btn.style.cssText='left:'+(x-2)/5.528+'%;top:'+(y-1)/6.661+'%;width:'+(r-x+4)/5.528+'%;height:'+(b-y+2)/6.661+'%'
+  btn.onclick=()=>pick(j,true);$('paper').append(btn)
+  item($('list'),w,btn.onclick)
+ })
+ stats();pick(j,false);window.scrollTo(0,0)
+}
+function item(box,w,fn,suffix=''){
+ let btn=document.createElement('button')
+ btn.className='item';btn.innerHTML='<b></b><span></span><small></small>'
+ btn.children[0].textContent=score(w)>0?'✓':score(w)<0?'↻':'·'
+ btn.children[1].textContent=w[0];btn.children[2].textContent=w[1]+suffix
+ btn.onclick=fn;box.append(btn)
+}
+function pick(j,audio){
+ k=j;state.p=p;state.k=k;save()
+ let words=book[p],w=words[k],c=$('card')
+ $('count').textContent=w?'词卡 '+(k+1)+' / '+words.length:'原书浏览'
+ $('progress').max=words.length||1;$('progress').value=words.filter(v=>score(v)>0).length
+ if(!w){c.innerHTML='<h2>本页没有练习词条</h2><button onclick="nextLesson()">进入下一课 →</button>';return}
+ c.innerHTML='<small>美式英语 · US</small><h1></h1><h2></h2><div class="row"><button class="primary" onclick="say(book[p][k])">▶ 朗读</button><div class="grow"></div><button onclick="pick((k+book[p].length-1)%book[p].length,true)">上一词</button><button onclick="pick((k+1)%book[p].length,true)">下一词</button></div>'
+ c.querySelector('h1').textContent=w[0];c.querySelector('h2').textContent=w[1]
+ document.querySelectorAll('.active').forEach(el=>el.classList.remove('active'))
+ $('paper').children[k+1].classList.add('active')
+ let list=$('list'),el=list.children[k];el.classList.add('active')
+ list.scrollTop+=el.getBoundingClientRect().top-list.getBoundingClientRect().top-list.clientHeight/2
+ if(audio)say(w)
+}
+function nextLesson(){go(book.findIndex((a,i)=>a.length&&i>p)<0?12:book.findIndex((a,i)=>a.length&&i>p))}
+function library(){$('search').value='';$('dialog').showModal();results()}
+function results(){
+ let q=$('search').value.trim().toLowerCase(),box=$('results')
+ box.replaceChildren()
+ for(let w of all){
+ if(q?!(w[0]+w[1]).toLowerCase().includes(q):w.k!==0)continue
+ item(box,q?w:[title(w.p),book[w.p].length+' 词'],'', ' · PDF '+(w.p+1))
+ box.lastChild.onclick=()=>{$('dialog').close();go(w.p,w.k)}
+ }
+ if(!box.childElementCount)box.textContent='没有找到匹配词条'
+}
+function shuffle(a){
+ a=a.slice()
+ for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+ return a
+}
+function practice(a){
+ queue=shuffle(a);n=correct=0;$('study').hidden=true;$('quiz').hidden=false;window.scrollTo(0,0);question()
+}
+function question(){
+ let box=$('quiz'),w=queue[n];locked=false
+ window.speechSynthesis?.cancel()
+ box.innerHTML='<div class="row"><button onclick="go(p,k)">‹ 返回学习</button><b class="grow"></b></div>'
+ if(!w){
+ box.innerHTML+='<h1>完成啦！</h1><h2>答对 '+correct+' / '+n+'</h2><button class="primary" onclick="practice(queue)">再练一次</button> <button onclick="nextLesson()">下一课 →</button>'
+ return
+ }
+ box.querySelector('b').textContent=$('mode').value+' · '+(n+1)+' / '+queue.length
+ box.innerHTML+='<progress max="'+queue.length+'" value="'+n+'"></progress><h1></h1><button class="soft" onclick="say(queue[n])">▶ 听发音</button><div id="choices"></div><div id="feedback"></div><button id="next" class="primary" hidden onclick="n++;question()">继续 →</button>'
+ if($('mode').selectedIndex){
+ box.querySelector('h1').textContent=w[1]
+ $('choices').innerHTML='<form><input id="answer" placeholder="输入英文" autocomplete="off" autocapitalize="none" spellcheck="false"> <button>检查</button></form>'
+ $('answer').focus()
+ $('choices').firstChild.onsubmit=e=>{e.preventDefault();const clean=s=>s.toLowerCase().replace(/[’‘]/g,"'").replace(/[.?!…]/g,'').trim().replace(/ +/g,' ');check(clean($('answer').value)===clean(w[0]))}
+ }else{
+ box.querySelector('h1').textContent='你听到了哪个词？'
+ let options=new Set([w[1]])
+ for(let v of [...shuffle(book[w.p]),...shuffle(all)]){if(v[0]!==w[0])options.add(v[1]);if(options.size===4)break}
+ for(let t of shuffle([...options])){let btn=document.createElement('button');btn.textContent=t;btn.onclick=()=>check(t===w[1]);$('choices').append(btn)}
+ say(w)
+ }
+}
+function check(ok){
+ if(locked)return
+ locked=true;let w=queue[n]
+ if(ok)correct++
+ state.score[w.id]=ok?1:-1;stats();save()
+ $('feedback').textContent=(ok?'✓ 答对了！ ':'已加入错题 · ')+w[0]+' · '+w[1]
+ $('choices').querySelectorAll('button,input').forEach(b=>b.disabled=true)
+ $('next').hidden=false;$('next').focus()
+}
+</script>
